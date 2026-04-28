@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>分帳小幫手</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f5f0e8;
+    --card: #fffdf8;
+    --ink: #2a2118;
+    --ink-light: #7a6e60;
+    --accent: #c8622a;
+    --accent2: #5b8a6e;
+    --accent3: #4a6fa5;
+    --border: #e0d8cc;
+    --red: #d94f3d;
+    --green: #3d8a60;
+    --shadow: 0 2px 12px rgba(42,33,24,0.08);
+    --shadow-lg: 0 8px 32px rgba(42,33,24,0.12);
+    --radius: 14px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Noto Sans TC', sans-serif;
+    min-height: 100vh;
+  }
+
+  /* --- 登入畫面樣式 --- */
+  #login-screen {
+    position: fixed;
+    inset: 0;
+    background: var(--bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+    padding: 20px;
+    transition: opacity 0.3s;
+  }
+  .login-card {
+    background: var(--card);
+    padding: 30px 24px;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-lg);
+    width: 100%;
+    max-width: 360px;
+    text-align: center;
+  }
+  .login-card h2 { margin-bottom: 20px; color: var(--ink); }
+  .login-card input { margin-bottom: 12px; }
+  .login-error { color: var(--red); font-size: 13px; margin-bottom: 12px; display: none; }
+  
+  /* --- 隱藏主程式 --- */
+  #app-content {
+    display: none;
+    padding-bottom: 60px;
+  }
+
+  /* 原始樣式保留 */
+  header {
+    background: var(--ink);
+    color: #f5f0e8;
+    padding: 20px 20px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  header .logo { font-size: 28px; }
+  header h1 { font-size: 20px; font-weight: 700; letter-spacing: 0.5px; }
+  header p { font-size: 12px; color: #b8ad9e; margin-top: 2px; }
+
+  .tabs {
+    display: flex;
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 68px;
+    z-index: 90;
+    overflow: hidden;
+  }
+  .tab {
+    flex: 1;
+    padding: 13px 8px;
+    font-size: 13px;
+    font-weight: 500;
+    text-align: center;
+    cursor: pointer;
+    color: var(--ink-light);
+    border: none;
+    background: none;
+    transition: all .2s;
+    border-bottom: 3px solid transparent;
+    font-family: 'Noto Sans TC', sans-serif;
+  }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .container { max-width: 600px; margin: 0 auto; padding: 16px; }
+  .card { background: var(--card); border-radius: var(--radius); border: 1px solid var(--border); box-shadow: var(--shadow); margin-bottom: 14px; overflow: hidden; }
+  .card-header { padding: 14px 16px 10px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .card-title { font-size: 13px; font-weight: 700; color: var(--ink-light); text-transform: uppercase; letter-spacing: 1px; }
+  .card-body { padding: 14px 16px; }
+  label { display: block; font-size: 12px; font-weight: 500; color: var(--ink-light); margin-bottom: 5px; margin-top: 12px; }
+  label:first-child { margin-top: 0; }
+  input, select { width: 100%; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 8px; font-size: 14px; font-family: 'Noto Sans TC', sans-serif; background: #faf8f3; color: var(--ink); transition: border-color .2s; }
+  input:focus, select:focus { outline: none; border-color: var(--accent); background: #fff; }
+  .member-tags { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 6px; }
+  .member-tag { display: flex; align-items: center; gap: 6px; background: #f0ebe0; border: 1.5px solid var(--border); border-radius: 20px; padding: 5px 10px 5px 8px; font-size: 13px; cursor: pointer; transition: all .15s; user-select: none; }
+  .member-tag.selected { background: var(--accent); border-color: var(--accent); color: white; }
+  .member-tag .avatar { width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex-shrink: 0; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 18px; border-radius: 8px; border: none; font-size: 14px; font-weight: 600; font-family: 'Noto Sans TC', sans-serif; cursor: pointer; transition: all .15s; }
+  .btn-primary { background: var(--accent); color: white; }
+  .btn-primary:hover { background: #b0551f; }
+  .btn-ghost { background: transparent; color: var(--accent); border: 1.5px solid var(--accent); }
+  .btn-ghost:hover { background: #f5ece6; }
+  .btn-danger { background: transparent; color: var(--red); }
+  .btn-sm { padding: 6px 12px; font-size: 12px; }
+  .btn-full { width: 100%; margin-top: 14px; }
+  .member-input-row { display: flex; gap: 8px; margin-top: 6px; }
+  .member-input-row input { margin: 0; }
+  .member-list { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+  .member-chip { display: flex; align-items: center; gap: 6px; background: var(--bg); border: 1.5px solid var(--border); border-radius: 20px; padding: 5px 8px 5px 8px; font-size: 13px; }
+  .member-chip .avatar { width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; }
+  .member-chip button { background: none; border: none; cursor: pointer; color: var(--ink-light); font-size: 14px; line-height: 1; padding: 0 2px; }
+  .member-chip button:hover { color: var(--red); }
+  .expense-item { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: flex-start; gap: 12px; cursor: pointer; transition: background .1s; }
+  .expense-item:last-child { border-bottom: none; }
+  .expense-item:hover { background: #faf7f0; }
+  .expense-icon { width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+  .expense-info { flex: 1; min-width: 0; }
+  .expense-name { font-size: 14px; font-weight: 600; }
+  .expense-meta { font-size: 12px; color: var(--ink-light); margin-top: 2px; }
+  .expense-amount { font-family: 'DM Mono', monospace; font-size: 15px; font-weight: 500; color: var(--accent); white-space: nowrap; }
+  .expense-payer { font-size: 11px; color: var(--ink-light); text-align: right; margin-top: 2px; }
+  .summary-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); gap: 10px; }
+  .summary-row:last-child { border-bottom: none; }
+  .summary-name { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+  .summary-amount { font-family: 'DM Mono', monospace; font-size: 14px; font-weight: 600; }
+  .pos { color: var(--green); }
+  .neg { color: var(--red); }
+  .settle-row { display: flex; align-items: center; gap: 8px; padding: 12px; background: #f0ebe0; border-radius: 10px; margin-bottom: 8px; font-size: 13px; }
+  .settle-arrow { color: var(--accent); font-size: 18px; }
+  .settle-amount { font-family: 'DM Mono', monospace; font-weight: 600; margin-left: auto; color: var(--accent3); font-size: 14px; }
+  .av-0 { background: #f0c4a0; color: #7a4010; } .av-1 { background: #a0c4f0; color: #103a7a; } .av-2 { background: #a0f0c4; color: #104a30; } .av-3 { background: #f0a0c4; color: #7a1040; } .av-4 { background: #c4a0f0; color: #3a107a; } .av-5 { background: #f0e4a0; color: #7a6010; } .av-6 { background: #a0e4f0; color: #106070; } .av-7 { background: #f0b0a0; color: #7a2010; }
+  .stats-bar { display: flex; gap: 1px; background: var(--card); border-bottom: 1px solid var(--border); }
+  .stat-box { flex: 1; text-align: center; padding: 12px 8px; }
+  .stat-num { font-family: 'DM Mono', monospace; font-size: 20px; font-weight: 500; color: var(--accent); }
+  .stat-label { font-size: 11px; color: var(--ink-light); margin-top: 2px; }
+  .empty-state { text-align: center; padding: 40px 20px; color: var(--ink-light); }
+  .empty-state .icon { font-size: 40px; margin-bottom: 10px; }
+  .empty-state p { font-size: 14px; }
+  .section-hidden { display: none; }
+  .split-custom-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .split-field label { font-size: 11px; margin-bottom: 3px; }
+  .split-field input { padding: 8px 10px; font-size: 13px; }
+  .info-chip { display: inline-flex; align-items: center; gap: 4px; background: #e8f4ec; color: var(--green); border-radius: 6px; padding: 3px 8px; font-size: 11px; font-weight: 600; }
+  .modal-overlay { position: fixed; inset: 0; background: rgba(42,33,24,0.5); z-index: 200; display: flex; align-items: flex-end; justify-content: center; padding: 0; opacity: 0; pointer-events: none; transition: opacity .2s; }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal { background: var(--card); border-radius: 20px 20px 0 0; width: 100%; max-width: 600px; max-height: 90vh; overflow-y: auto; transform: translateY(100%); transition: transform .25s cubic-bezier(.32,0,.67,0); padding: 20px 18px 40px; }
+  .modal-overlay.open .modal { transform: translateY(0); }
+  .modal-handle { width: 40px; height: 4px; background: var(--border); border-radius: 2px; margin: 0 auto 16px; }
+  .modal-title { font-size: 17px; font-weight: 700; margin-bottom: 14px; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: white; padding: 10px 20px; border-radius: 20px; font-size: 13px; font-weight: 500; z-index: 999; opacity: 0; pointer-events: none; transition: opacity .3s; }
+  .toast.show { opacity: 1; }
+  @media (max-width: 400px) { .split-custom-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<div id="login-screen">
+  <div class="login-card">
+    <h2>🧳 系統登入</h2>
+    <div id="login-error" class="login-error">帳號或密碼錯誤</div>
+    <input type="text" id="login-user" placeholder="帳號" onkeydown="if(event.key==='Enter') document.getElementById('login-pass').focus()">
+    <input type="password" id="login-pass" placeholder="密碼" onkeydown="if(event.key==='Enter') verifyLogin()">
+    <button class="btn btn-primary btn-full" onclick="verifyLogin()">登入</button>
+  </div>
+</div>
+
+<div id="app-content">
+  <header>
+    <div class="logo">🧳</div>
+    <div>
+      <h1>分帳小幫手</h1>
+      <p>輕鬆記帳，清楚算帳</p>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('members')">👥 成員</button>
+    <button class="tab" onclick="switchTab('add')">➕ 新增費用</button>
+    <button class="tab" onclick="switchTab('expenses')">📋 帳目</button>
+    <button class="tab" onclick="switchTab('settle')">💰 結算</button>
+  </div>
+
+  <div id="tab-members" class="container">
+    <div class="card">
+      <div class="card-header"><span class="card-title">新增成員</span></div>
+      <div class="card-body">
+        <label>成員名稱</label>
+        <div class="member-input-row">
+          <input type="text" id="member-input" placeholder="輸入名稱..." maxlength="10" onkeydown="if(event.key==='Enter') addMember()">
+          <button class="btn btn-primary" style="white-space:nowrap" onclick="addMember()">＋ 新增</button>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">目前成員</span></div>
+      <div class="card-body">
+        <div class="member-list" id="member-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-add" class="container section-hidden">
+    <div class="card">
+      <div class="card-header"><span class="card-title">費用資訊</span></div>
+      <div class="card-body">
+        <label>費用名稱</label>
+        <input type="text" id="exp-name" placeholder="例：豆花、停車費...">
+        <label>付款者</label>
+        <select id="exp-payer"><option value="">請選擇付款者</option></select>
+        <label>金額（元）</label>
+        <input type="number" id="exp-amount" placeholder="0" min="0" step="1" oninput="updateSplitPreview()">
+        <label>日期</label>
+        <input type="date" id="exp-date">
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">分攤成員</span>
+        <button class="btn btn-sm btn-ghost" onclick="toggleAllSplit()">全選/全取消</button>
+      </div>
+      <div class="card-body">
+        <div class="member-tags" id="split-members"></div>
+        <label style="margin-top:14px">分攤方式</label>
+        <select id="split-type" onchange="updateSplitPreview()">
+          <option value="equal">平均分攤</option>
+          <option value="custom">自訂金額</option>
+        </select>
+        <div id="custom-split-area" style="display:none">
+          <div class="split-custom-grid" id="custom-split-grid"></div>
+          <div id="custom-split-warn" style="font-size:12px;color:var(--red);margin-top:6px;display:none"></div>
+        </div>
+        <div id="split-preview" style="margin-top:12px;font-size:12px;color:var(--ink-light)"></div>
+      </div>
+    </div>
+    <div class="container" style="padding-top:0">
+      <button class="btn btn-primary btn-full" onclick="addExpense()">記錄費用</button>
+    </div>
+  </div>
+
+  <div id="tab-expenses" class="container section-hidden">
+    <div class="stats-bar card" style="margin-bottom:14px;flex-direction:row">
+      <div class="stat-box"><div class="stat-num" id="stat-total">0</div><div class="stat-label">帳款數</div></div>
+      <div class="stat-box" style="border-left:1px solid var(--border)"><div class="stat-num" id="stat-amount">$0</div><div class="stat-label">總花費</div></div>
+    </div>
+    <div class="card" id="expense-list-card">
+      <div id="expense-list"></div>
+    </div>
+  </div>
+
+  <div id="tab-settle" class="container section-hidden">
+    <div class="card">
+      <div class="card-header"><span class="card-title">個人餘額</span></div>
+      <div class="card-body" id="balance-list"></div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">結算建議</span></div>
+      <div class="card-body" id="settlement-list"></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="edit-modal" onclick="closeModal(event)">
+    <div class="modal">
+      <div class="modal-handle"></div>
+      <div class="modal-title">費用詳情</div>
+      <div id="modal-content"></div>
+      <button class="btn btn-danger btn-full" style="margin-top:8px" id="delete-btn">🗑 刪除此筆費用</button>
+      <button class="btn btn-ghost btn-full" style="margin-top:6px" onclick="closeEditModal()">關閉</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+// ─── 登入驗證邏輯 (Base64 混淆) ──────────────────────────
+// 把 carl:1234 轉換成 Base64 作為比對值，避免明文直接寫在 if 裡面
+const SECRET_HASH = "Y2FybDoxMjM0"; // btoa('carl:1234')
+
+// 檢查 Session 是否已經登入過
+if (sessionStorage.getItem('isLoggedIn') === 'true') {
+  showApp();
+}
+
+function verifyLogin() {
+  const user = document.getElementById('login-user').value.trim();
+  const pass = document.getElementById('login-pass').value.trim();
+  const errorEl = document.getElementById('login-error');
+  
+  // 將輸入值組合後轉成 Base64 進行比對
+  const inputHash = btoa(user + ":" + pass);
+  
+  if (inputHash === SECRET_HASH) {
+    sessionStorage.setItem('isLoggedIn', 'true');
+    showApp();
+  } else {
+    errorEl.style.display = 'block';
+    document.getElementById('login-pass').value = '';
+  }
+}
+
+function showApp() {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app-content').style.display = 'block';
+  renderMembers(); // 初始化畫面
+}
+
+// ─── 以下為原始業務邏輯 ───────────────────────────────
+let members = JSON.parse(localStorage.getItem('split_members') || '[]');
+let expenses = JSON.parse(localStorage.getItem('split_expenses') || '[]');
+let selectedSplitMembers = new Set();
+let currentEditId = null;
+const COLORS = ['av-0','av-1','av-2','av-3','av-4','av-5','av-6','av-7'];
+
+function save() {
+  localStorage.setItem('split_members', JSON.stringify(members));
+  localStorage.setItem('split_expenses', JSON.stringify(expenses));
+}
+function getAvClass(name) { return COLORS[Math.max(0, members.indexOf(name) % COLORS.length)]; }
+function showToast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2000); }
+
+function switchTab(tab) {
+  ['members','add','expenses','settle'].forEach(t => {
+    document.getElementById('tab-'+t).classList.toggle('section-hidden', t !== tab);
+    document.querySelectorAll('.tab')[['members','add','expenses','settle'].indexOf(t)]?.classList.toggle('active', t === tab);
+  });
+  if (tab === 'add') initAddForm();
+  if (tab === 'expenses') renderExpenses();
+  if (tab === 'settle') renderSettle();
+}
+
+function addMember() {
+  const input = document.getElementById('member-input');
+  const name = input.value.trim();
+  if (!name) return showToast('請輸入名稱');
+  if (members.includes(name)) return showToast('成員已存在');
+  members.push(name); save(); input.value = ''; renderMembers();
+}
+function removeMember(name) {
+  if (expenses.some(e => e.payer === name || e.splits.some(s => s.member === name))) return showToast('此成員已有紀錄，無法刪除');
+  members = members.filter(m => m !== name); save(); renderMembers();
+}
+function renderMembers() {
+  const el = document.getElementById('member-list');
+  if (!members.length) { el.innerHTML = '<div class="empty-state" style="padding:20px;width:100%"><p>尚未新增成員</p></div>'; return; }
+  el.innerHTML = members.map(m => `<div class="member-chip"><div class="avatar ${getAvClass(m)}">${m[0]}</div>${m}<button onclick="removeMember('${m}')">✕</button></div>`).join('');
+}
+
+function initAddForm() {
+  const payer = document.getElementById('exp-payer');
+  payer.innerHTML = '<option value="">請選擇付款者</option>' + members.map(m => `<option value="${m}" ${m === payer.value ? 'selected' : ''}>${m}</option>`).join('');
+  if (!document.getElementById('exp-date').value) document.getElementById('exp-date').value = new Date().toISOString().slice(0,10);
+  renderSplitTags(); updateSplitPreview();
+}
+function renderSplitTags() {
+  document.getElementById('split-members').innerHTML = members.map(m => `<div class="member-tag ${selectedSplitMembers.has(m) ? 'selected' : ''}" onclick="toggleSplitMember('${m}')"><div class="avatar ${getAvClass(m)}">${m[0]}</div>${m}</div>`).join('');
+  updateCustomSplitGrid(); updateSplitPreview();
+}
+function toggleSplitMember(name) { selectedSplitMembers.has(name) ? selectedSplitMembers.delete(name) : selectedSplitMembers.add(name); renderSplitTags(); }
+function toggleAllSplit() { selectedSplitMembers.size === members.length ? selectedSplitMembers.clear() : members.forEach(m => selectedSplitMembers.add(m)); renderSplitTags(); }
+
+function updateCustomSplitGrid() {
+  document.getElementById('custom-split-grid').innerHTML = [...selectedSplitMembers].map(m => `<div class="split-field"><label>${m}</label><input type="number" id="custom-${m}" placeholder="0" min="0" step="1" oninput="updateSplitPreview()"></div>`).join('');
+}
+function updateSplitPreview() {
+  const amount = parseFloat(document.getElementById('exp-amount').value) || 0;
+  const selected = [...selectedSplitMembers];
+  const isCustom = document.getElementById('split-type').value === 'custom';
+  const preview = document.getElementById('split-preview'), warn = document.getElementById('custom-split-warn');
+  document.getElementById('custom-split-area').style.display = isCustom ? '' : 'none';
+  
+  if (!selected.length || !amount) return preview.textContent = '';
+  if (!isCustom) { preview.textContent = `每人分攤 $${(amount/selected.length).toFixed(2)}（共 ${selected.length} 人）`; return; }
+  
+  let total = selected.reduce((sum, m) => sum + parseFloat(document.getElementById('custom-'+m)?.value || 0), 0);
+  const diff = Math.abs(total - amount);
+  if (diff > 0.01) { warn.style.display = ''; warn.textContent = `⚠ 自訂合計 $${total.toFixed(2)}，差 $${diff.toFixed(2)}`; preview.textContent = ''; } 
+  else { warn.style.display = 'none'; preview.textContent = `自訂分攤金額正確 ✓`; }
+}
+
+function addExpense() {
+  const name = document.getElementById('exp-name').value.trim(), payer = document.getElementById('exp-payer').value, amount = parseFloat(document.getElementById('exp-amount').value), date = document.getElementById('exp-date').value, isCustom = document.getElementById('split-type').value === 'custom', selected = [...selectedSplitMembers];
+  if (!name || !payer || !amount || amount <= 0 || !selected.length) return showToast('請填寫完整資訊');
+  
+  let splits = [];
+  if (!isCustom) {
+    const each = parseFloat((amount / selected.length).toFixed(2));
+    splits = selected.map((m, i) => ({ member: m, amount: i === selected.length - 1 ? parseFloat((amount - each * (selected.length - 1)).toFixed(2)) : each }));
+  } else {
+    splits = selected.map(m => ({ member: m, amount: parseFloat(document.getElementById('custom-'+m)?.value || 0) }));
+    if (Math.abs(splits.reduce((s, x) => s + x.amount, 0) - amount) > 0.01) return showToast('金額總和不符');
+  }
+  expenses.push({ id: Date.now(), name, payer, amount, date, splits }); save();
+  document.getElementById('exp-name').value = document.getElementById('exp-amount').value = ''; selectedSplitMembers.clear();
+  document.getElementById('split-type').value = 'equal'; initAddForm(); showToast('✅ 費用已記錄'); switchTab('expenses');
+}
+
+const ICONS = ['🍜','🍡','🚗','🅿','🎡','🛒','🎮','🏨','🍵','🛍','🎭','🍱'];
+function getIcon(name) { return ICONS[name.charCodeAt(0) % ICONS.length] || '🧾'; }
+
+function renderExpenses() {
+  document.getElementById('stat-total').textContent = expenses.length;
+  document.getElementById('stat-amount').textContent = '$' + expenses.reduce((s, e) => s + e.amount, 0).toFixed(0);
+  const list = document.getElementById('expense-list');
+  if (!expenses.length) return list.innerHTML = `<div class="empty-state"><div class="icon">🧾</div><p>還沒有記錄，去新增費用吧！</p></div>`;
+  list.innerHTML = [...expenses].sort((a,b) => b.date.localeCompare(a.date) || b.id - a.id).map(e => `
+    <div class="expense-item" onclick="openExpense(${e.id})">
+      <div class="expense-icon" style="background:var(--bg)">${getIcon(e.name)}</div>
+      <div class="expense-info"><div class="expense-name">${e.name}</div><div class="expense-meta">${e.date} · ${e.splits.length} 人</div></div>
+      <div><div class="expense-amount">$${e.amount.toFixed(0)}</div><div class="expense-payer">${e.payer} 付</div></div>
+    </div>`).join('');
+}
+
+function openExpense(id) {
+  const e = expenses.find(x => x.id === id); if (!e) return;
+  document.getElementById('modal-content').innerHTML = `
+    <div style="display:flex;gap:12px;align-items:center;margin-bottom:14px"><div style="font-size:36px">${getIcon(e.name)}</div><div><div style="font-size:18px;font-weight:700">${e.name}</div><div style="font-size:13px;color:var(--ink-light)">${e.date}</div></div><div style="margin-left:auto;text-align:right"><div style="font-size:22px;font-weight:700;font-family:'DM Mono',monospace;color:var(--accent)">$${e.amount.toFixed(2)}</div><div style="font-size:12px;color:var(--ink-light)">${e.payer} 付款</div></div></div>
+    <div style="font-size:12px;font-weight:700;color:var(--ink-light);margin-bottom:8px">分攤明細</div>
+    ${e.splits.map(s => `<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)"><div style="display:flex;align-items:center;gap:8px"><div class="avatar ${getAvClass(s.member)}" style="width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700">${s.member[0]}</div><span>${s.member}</span></div><span style="font-family:'DM Mono',monospace;font-size:14px">-$${s.amount.toFixed(2)}</span></div>`).join('')}`;
+  document.getElementById('delete-btn').onclick = () => { expenses = expenses.filter(x => x.id !== id); save(); closeEditModal(); renderExpenses(); showToast('已刪除'); };
+  document.getElementById('edit-modal').classList.add('open');
+}
+function closeEditModal() { document.getElementById('edit-modal').classList.remove('open'); }
+function closeModal(e) { if (e.target === document.getElementById('edit-modal')) closeEditModal(); }
+
+function renderSettle() {
+  const balances = {}; members.forEach(m => balances[m] = 0);
+  expenses.forEach(e => { balances[e.payer] += e.amount; e.splits.forEach(s => { balances[s.member] -= s.amount; }); });
+  
+  const keys = Object.keys(balances);
+  document.getElementById('balance-list').innerHTML = !keys.length ? '<div class="empty-state" style="padding:20px"><p>請先新增成員</p></div>' : keys.sort((a,b) => balances[b] - balances[a]).map(m => `<div class="summary-row"><div class="summary-name"><div class="avatar ${getAvClass(m)}" style="width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700">${m[0]}</div>${m}</div><div class="summary-amount ${balances[m] >= 0 ? 'pos' : 'neg'}">${balances[m] >= 0 ? '+' : ''}$${balances[m].toFixed(2)}</div></div>`).join('');
+  
+  const cr = [], db = []; Object.entries(balances).forEach(([m, b]) => { if (b > 0.01) cr.push({m,b}); else if (b < -0.01) db.push({m, b:-b}); });
+  cr.sort((a,b) => b.b - a.b); db.sort((a,b) => b.b - a.b);
+  const result = []; let i = 0, j = 0;
+  while(i < cr.length && j < db.length) { const pay = Math.min(cr[i].b, db[j].b); result.push({from:db[j].m, to:cr[i].m, amount:pay}); cr[i].b -= pay; db[j].b -= pay; if(cr[i].b < 0.01) i++; if(db[j].b < 0.01) j++; }
+  
+  document.getElementById('settlement-list').innerHTML = !result.length ? '<div class="empty-state" style="padding:20px"><p>✅ 已結清，無需轉帳</p></div>' : result.map(s => `<div class="settle-row"><div class="avatar ${getAvClass(s.from)}" style="width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0">${s.from[0]}</div><span style="font-size:13px;font-weight:600">${s.from}</span><span class="settle-arrow">→</span><div class="avatar ${getAvClass(s.to)}" style="width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0">${s.to[0]}</div><span style="font-size:13px;font-weight:600">${s.to}</span><span class="settle-amount">$${s.amount.toFixed(2)}</span></div>`).join('');
+}
+</script>
+</body>
+</html>
